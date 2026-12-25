@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kshananth Jeyamohan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/base.css"><link rel="stylesheet" href="slime.css">
+</head>
+<body data-close-label="Spit it out">
+<header class="top"><nav class="links" data-links aria-label="Profiles"></nav><button type="button" data-mute></button></header>
+<main>
+  <section class="hello"><h1 data-text="name"></h1><p data-text="role"></p></section>
+  <section class="menu" aria-labelledby="projects-title">
+    <h2 id="projects-title">Projects</h2>
+    <div class="track"><button type="button" class="slime" data-slime aria-label="Poke the slime"></button><ul id="rows"></ul></div>
+  </section>
+  <div class="info">
+    <section aria-labelledby="about-title"><h2 id="about-title">About me</h2><div class="about" data-about></div></section>
+    <section aria-labelledby="skills-title"><h2 id="skills-title">Skills</h2><div class="skills" data-skills></div></section>
+  </div>
+</main>
+<script src="shared/content.js"></script><script src="shared/art.js"></script><script src="shared/sound.js"></script><script src="shared/ui.js"></script>
+<script>
+  const { $, $$, open, calm, view } = UI;
+  $("#rows").innerHTML = SITE.projects.map((p) => `
+    <li><button type="button" class="row" data-id="${p.id}"><span class="icon">${ART[p.id]}</span><strong>${p.name}</strong><span class="line">${p.line}</span></button></li>`).join("");
+
+  // The slime hops along the list and lands on whichever project you point at
+  const slime = $(".slime"), rows = $$(".row");
+  let at = null;
+  const perch = (row) => row.parentElement.offsetTop - slime.offsetHeight + 5;
+  function hop(row, animate = true) {
+    if (row === at) return;
+    const from = at ? perch(at) : perch(row), to = perch(row);
+    at = row;
+    slime.style.top = `${to}px`;
+    if (!animate || calm.matches) return;
+    slime.getAnimations().forEach((a) => a.cancel());
+    const start = from - to, peak = Math.min(start, 0) - 46;
+    slime.animate([
+      { transform: `translateY(${start}px) scale(1.14,.8)`, easing: "ease-out" },
+      { transform: `translateY(${peak}px) scale(.9,1.12)`, offset: .45, easing: "ease-in" },
+      { transform: "scale(1.18,.76)", offset: .8, easing: "ease-out" },
+      { transform: "none" }], 430);
+  }
+  hop(rows[0], false);
+  document.fonts.ready.then(() => (slime.style.top = `${perch(at)}px`));
+  addEventListener("resize", () => (slime.style.top = `${perch(at)}px`));
+  $("#rows").addEventListener("pointerover", (e) => { const r = e.target.closest(".row"); if (r) hop(r); });
+  $("#rows").addEventListener("focusin", (e) => { const r = e.target.closest(".row"); if (r) hop(r); });
+
+  // Opening a project: the slime swallows it and grows to fill the page
+  $("#rows").addEventListener("click", (e) => {
+    const row = e.target.closest(".row");
+    if (!row) return;
+    const s = slime.getBoundingClientRect();
+    const x = s.left + s.width / 2, y = s.top + s.height / 2;
+    Sound.play("boing");
+    open(row.dataset.id);
+    if (!calm.matches) view.animate([{ clipPath: `circle(${s.width / 2}px at ${x}px ${y}px)` }, { clipPath: `circle(${Math.hypot(innerWidth, innerHeight)}px at ${x}px ${y}px)` }], { duration: 620, easing: "cubic-bezier(.5,0,.2,1)" });
+  });
+</script>
+</body>
+</html>

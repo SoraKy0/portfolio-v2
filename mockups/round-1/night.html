@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kshananth Jeyamohan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/base.css"><link rel="stylesheet" href="night.css">
+</head>
+<body data-close-label="Close">
+<canvas id="rain" aria-hidden="true"></canvas>
+<div class="controls"><button type="button" class="chip" data-mute></button></div>
+<main class="alley">
+  <section class="front">
+    <div class="eaves" aria-hidden="true"></div>
+    <div class="shutter">
+      <h1 data-text="name"></h1><p class="role" data-text="role"></p>
+      <nav class="links" data-links aria-label="Profiles"></nav>
+    </div>
+    <div class="wall">
+      <button type="button" class="lantern" id="lantern" aria-pressed="true" aria-label="Switch the lantern on or off"><svg viewBox="0 0 100 170"><path class="k" d="M50 0v18M34 18h32v10H34zM34 140h32v10H34zM50 150v18"/><path class="body" d="M34 28h32c26 14 30 98 0 112H34C4 126 8 42 34 28z"/><path class="ribs" d="M21 46h58M13 66h74M11 86h78M13 106h74M22 125h56"/></svg></button>
+      <section class="poster" aria-labelledby="about-title"><h2 id="about-title">About me</h2><div class="about" data-about></div></section>
+      <section class="skills" aria-label="Skills" data-skills></section>
+    </div>
+  </section>
+  <section class="machine" aria-labelledby="projects-title">
+    <h2 id="projects-title">Projects</h2>
+    <ul class="window" id="window"></ul>
+    <div class="panel"><p class="display" id="display" aria-live="polite">Pick a project</p><div class="coin" aria-hidden="true"></div></div>
+    <div class="tray" id="tray" aria-hidden="true"></div>
+    <div class="feet" aria-hidden="true"></div>
+  </section>
+</main>
+<div class="ground" aria-hidden="true"><button type="button" class="slime" data-slime tabindex="-1"></button></div>
+<script src="shared/content.js"></script><script src="shared/art.js"></script><script src="shared/sound.js"></script><script src="shared/ui.js"></script>
+<script>
+  const { $, $$, open, calm } = UI;
+  const can = (p) => `<span class="can" style="--item:${p.color}"><span class="art">${ART[p.id]}</span></span>`;
+  $("#window").innerHTML = SITE.projects.map((p) => `
+    <li><button type="button" class="slot" data-id="${p.id}">${can(p)}<span class="name">${p.name}</span><span class="press" aria-hidden="true"></span></button></li>`).join("");
+
+  const display = $("#display"), tray = $("#tray");
+  const project = (el) => SITE.projects.find((p) => p.id === el.dataset.id);
+  const show = (e) => { const s = e.target.closest(".slot"); if (s && !busy) display.textContent = project(s).line; };
+  let busy = false;
+  $("#window").addEventListener("pointerover", show);
+  $("#window").addEventListener("focusin", show);
+
+  // Beep, the can falls behind the panel, clunks into the tray, then opens
+  $("#window").addEventListener("click", async (e) => {
+    const slot = e.target.closest(".slot");
+    if (!slot || busy) return;
+    const p = project(slot), c = $(".can", slot);
+    busy = true;
+    display.textContent = p.name;
+    slot.classList.add("lit");
+    Sound.play("beep");
+    tray.scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
+    if (!calm.matches) await c.animate([{ transform: "none" }, { transform: "translateY(-6px)", offset: .3 }, { transform: "translateY(560px)" }], { duration: 480, delay: 160, easing: "ease-in", fill: "forwards" }).finished;
+    tray.innerHTML = can(p);
+    Sound.play("clunk");
+    if (!calm.matches) {
+      await tray.firstChild.animate([{ transform: "translateY(-120px) rotate(78deg)" }, { transform: "rotate(94deg)", offset: .4 }, { transform: "translateY(-14px) rotate(87deg)", offset: .6 }, { transform: "rotate(90deg)" }], { duration: 420, easing: "ease-out" }).finished;
+    }
+    await new Promise((r) => setTimeout(r, 180));
+    open(p.id, tray);
+    c.getAnimations().forEach((a) => a.cancel());
+    slot.classList.remove("lit");
+    busy = false;
+  });
+  UI.view.addEventListener("close", () => { tray.innerHTML = ""; display.textContent = "Pick a project"; });
+
+  $("#lantern").addEventListener("click", (e) => {
+    const off = document.body.classList.toggle("lantern-off");
+    e.currentTarget.setAttribute("aria-pressed", !off);
+    Sound.play("lamp");
+  });
+
+  // Rain: paused when the tab is hidden, and off for reduced motion
+  const canvas = $("#rain"), g = canvas.getContext("2d");
+  let drops = [];
+  const size = () => {
+    canvas.width = innerWidth; canvas.height = innerHeight;
+    drops = Array.from({ length: Math.min(110, innerWidth / 12) }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, v: 9 + Math.random() * 8 }));
+  };
+  const rain = () => {
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.strokeStyle = "rgba(170,210,235,.28)"; g.lineWidth = 1.2; g.beginPath();
+    for (const d of drops) {
+      g.moveTo(d.x, d.y); g.lineTo(d.x - 2, d.y + d.v * 1.6);
+      d.y += d.v; d.x -= 1.2;
+      if (d.y > canvas.height) { d.y = -20; d.x = Math.random() * canvas.width * 1.1; }
+    }
+    g.stroke();
+    requestAnimationFrame(rain);
+  };
+  addEventListener("resize", size);
+  size();
+  if (!calm.matches) rain();
+</script>
+</body>
+</html>

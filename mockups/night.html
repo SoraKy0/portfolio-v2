@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kshananth Jeyamohan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/base.css"><link rel="stylesheet" href="night.css">
+</head>
+<body data-close-label="Close">
+<svg class="city" viewBox="0 0 1920 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <path class="b1" d="M0 700V300h130v-60h120v120h90V190h150v210h120V260h170v-70h60v130h140V210h180v150h110V170h130v190h120V240h150v90h130v-80h120v450z"/>
+  <path class="b2" d="M0 700V430h90v-50h170v90h140v-80h110v120h200v-90h160v60h180v-110h150v130h130v-70h190v90h140v-120h130v60h130v240z"/>
+  <path class="lit" d="M40 330h16v22H40zM80 370h16v22H80zM380 230h16v22h-16zM430 290h16v22h-16zM420 350h16v22h-16zM690 300h16v22h-16zM730 350h16v22h-16zM1010 250h16v22h-16zM1060 310h16v22h-16zM1270 220h16v22h-16zM1310 300h16v22h-16zM1520 280h16v22h-16zM1570 340h16v22h-16zM1840 300h16v22h-16zM1870 370h16v22h-16z"/>
+  <path class="wires" d="M0 120c420 130 900 120 1920-40M0 150c420 130 900 120 1920-40M0 200c500 90 1100 80 1920 0"/>
+</svg>
+<canvas id="rain" aria-hidden="true"></canvas>
+<button type="button" class="chip" data-mute></button>
+<main class="alley">
+  <section class="front">
+    <header class="sign"><h1 data-text="name"></h1><p data-text="role"></p></header>
+    <div class="eaves" aria-hidden="true"></div>
+    <div class="facade">
+      <div class="window-wrap">
+        <div class="shopwindow">
+          <svg class="inside" viewBox="0 0 300 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <path class="plank" d="M0 92h300v9H0zM0 172h300v9H0z"/>
+            <path class="jar" d="M24 92V56h8V46h20v10h8v36zM74 92V64h26v28zM116 92V40h12V28h10v12h12v52zM172 92V60h40v32zM232 92V50h8V40h22v10h8v42zM20 172v-34h34v34zM70 172v-46h10v-12h12v12h10v46zM122 172v-28h44v28zM184 172v-44h26v44zM226 172v-32h8v-10h26v10h8v32z"/>
+          </svg>
+          <button type="button" class="slime" data-slime aria-label="Tap on the window to wake the slime"></button>
+          <div class="frame" aria-hidden="true"></div>
+        </div>
+        <button type="button" class="lantern" id="lantern" aria-pressed="true" aria-label="Switch the shop lights on or off"><svg viewBox="0 0 100 170"><path class="k" d="M50-30v48M34 18h32v10H34zM34 140h32v10H34zM50 150v18"/><path class="body" d="M34 28h32c26 14 30 98 0 112H34C4 126 8 42 34 28z"/><path class="ribs" d="M21 46h58M13 66h74M11 86h78M13 106h74M22 125h56"/></svg></button>
+      </div>
+      <section class="board" aria-labelledby="about-title"><h2 id="about-title">About me</h2><div class="about" data-about></div><nav class="links" data-links aria-label="Profiles"></nav></section>
+      <section class="skills" aria-label="Skills" data-skills></section>
+    </div>
+  </section>
+  <section class="machine" id="machine" aria-labelledby="projects-title">
+    <h2 id="projects-title">Projects</h2>
+    <ul class="racks" id="racks"></ul>
+    <div class="panel"><p class="display" id="display" aria-live="polite"></p><div class="coin" aria-hidden="true"></div></div>
+    <div class="tray" aria-hidden="true"><div class="tray-in" id="tray"></div><div class="flap" id="flap"></div></div>
+    <div class="feet" aria-hidden="true"></div>
+  </section>
+</main>
+<div class="ground" id="ground" aria-hidden="true"><div class="shine shine-window"></div><div class="shine shine-lantern"></div><div class="shine shine-machine" id="shine"></div></div>
+<script src="shared/content.js"></script><script src="shared/art.js"></script><script src="shared/sound.js"></script><script src="shared/ui.js"></script>
+<script>
+  const { $, $$, open, calm } = UI;
+  const IDLE = "Press a button to pick a project";
+  const can = (p) => `<span class="can" style="--item:${p.color}"><span class="art">${ART[p.id]}</span></span>`;
+  $("#racks").innerHTML = SITE.projects.map((p) => `
+    <li><button type="button" class="slot" data-id="${p.id}">${can(p)}<span class="name">${p.name}</span><span class="press" aria-hidden="true"></span></button></li>`).join("");
+  // The puddle in front of the machine shows a smear of each can's colour
+  $("#shine").innerHTML = SITE.projects.slice(0, 3).map((p) => `<i style="background:${p.color}"></i>`).join("");
+
+  const machine = $("#machine"), display = $("#display"), tray = $("#tray"), root = document.documentElement;
+  const project = (el) => SITE.projects.find((p) => p.id === el.dataset.id);
+  const wait = (ms) => new Promise((r) => setTimeout(r, calm.matches ? 0 : ms));
+  let busy = false;
+  display.textContent = IDLE;
+  const preview = (e) => { const s = e.target.closest(".slot"); if (s && !busy) display.textContent = project(s).line; };
+  $("#racks").addEventListener("pointerover", preview);
+  $("#racks").addEventListener("focusin", preview);
+  $("#racks").addEventListener("pointerleave", () => { if (!busy) display.textContent = IDLE; });
+
+  // Beep, the light changes colour, the can drops, the machine shudders, the flap swings, then it opens
+  $("#racks").addEventListener("click", async (e) => {
+    const slot = e.target.closest(".slot");
+    if (!slot || busy) return;
+    const p = project(slot), c = $(".can", slot);
+    busy = true;
+    display.textContent = p.name;
+    slot.classList.add("lit");
+    root.style.setProperty("--glow", p.gel);
+    Sound.play("beep");
+    tray.scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
+    if (!calm.matches) await c.animate([{ transform: "none" }, { transform: "translateY(-7px) rotate(-3deg)", offset: .28 }, { transform: "translateY(520px) rotate(9deg)" }], { duration: 500, delay: 190, easing: "cubic-bezier(.6,0,.9,.6)", fill: "forwards" }).finished;
+    tray.innerHTML = can(p);
+    Sound.play("clunk");
+    if (!calm.matches) {
+      machine.animate([{ transform: "none" }, { transform: "translate(-3px,2px)" }, { transform: "translate(3px,0)" }, { transform: "translate(-2px,0)" }, { transform: "none" }], 260);
+      $("#flap").animate([{ transform: "none" }, { transform: "rotateX(62deg)" }, { transform: "rotateX(-14deg)" }, { transform: "rotateX(8deg)" }, { transform: "none" }], { duration: 760, easing: "ease-out" });
+      await tray.firstChild.animate([{ transform: "translateY(-120px) rotate(70deg)" }, { transform: "rotate(96deg)", offset: .4 }, { transform: "translate(8px,-15px) rotate(84deg)", offset: .62 }, { transform: "rotate(90deg)" }], { duration: 440, easing: "ease-out" }).finished;
+    }
+    await wait(240);
+    open(p.id, tray);
+    await wait(300);
+    c.getAnimations().forEach((a) => a.cancel());
+    slot.classList.remove("lit");
+    busy = false;
+  });
+  UI.hooks.next = (p) => root.style.setProperty("--glow", p.gel);
+  UI.view.addEventListener("close", () => { tray.innerHTML = ""; display.textContent = IDLE; root.style.removeProperty("--glow"); });
+
+  $("#lantern").addEventListener("click", (e) => {
+    const off = document.body.classList.toggle("lights-off");
+    e.currentTarget.setAttribute("aria-pressed", !off);
+    Sound.play("lamp");
+  });
+
+  // Rain, with rings where drops land on the street. Off for reduced motion.
+  const canvas = $("#rain"), g = canvas.getContext("2d"), ground = $("#ground");
+  let drops = [], rings = [];
+  const size = () => {
+    canvas.width = innerWidth; canvas.height = innerHeight;
+    drops = Array.from({ length: Math.min(120, innerWidth / 11) }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, v: 10 + Math.random() * 9 }));
+  };
+  const rain = () => {
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    const floor = ground.getBoundingClientRect();
+    g.lineWidth = 1.2; g.strokeStyle = "rgba(180,215,235,.26)"; g.beginPath();
+    for (const d of drops) {
+      g.moveTo(d.x, d.y); g.lineTo(d.x - 2, d.y + d.v * 1.7);
+      d.y += d.v; d.x -= 1.2;
+      if (d.y > innerHeight) { d.y = -20; d.x = Math.random() * innerWidth * 1.1; }
+    }
+    g.stroke();
+    if (floor.top < innerHeight && Math.random() < .4) rings.push({ x: Math.random() * innerWidth, y: 12 + Math.random() * (floor.height - 20), r: 1 });
+    for (const o of rings) {
+      o.r += .5;
+      g.strokeStyle = `rgba(200,232,245,${.42 * (1 - o.r / 17)})`;
+      g.beginPath(); g.ellipse(o.x, floor.top + o.y, o.r, o.r * .32, 0, 0, 7); g.stroke();
+    }
+    rings = rings.filter((o) => o.r < 16);
+    requestAnimationFrame(rain);
+  };
+  addEventListener("resize", size);
+  size();
+  if (!calm.matches) rain();
+</script>
+</body>
+</html>

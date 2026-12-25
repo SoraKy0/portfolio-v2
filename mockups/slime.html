@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kshananth Jeyamohan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/base.css"><link rel="stylesheet" href="slime.css">
+</head>
+<body data-close-label="Back to projects">
+<main>
+  <div class="me">
+    <header class="hello"><h1 data-text="name"></h1><p data-text="role"></p><div class="bar"><nav class="links" data-links aria-label="Profiles"></nav><button type="button" class="mute" data-mute></button></div></header>
+    <section class="about-me" aria-labelledby="about-title"><h2 id="about-title">About me</h2><div class="about" data-about></div></section>
+    <section class="skills-me" aria-label="Skills" data-skills></section>
+  </div>
+  <section class="work" aria-labelledby="projects-title">
+    <h2 id="projects-title">Projects</h2>
+    <div class="track"><button type="button" class="slime" data-slime aria-label="Poke the slime"></button><ul id="rows"></ul></div>
+  </section>
+</main>
+<script src="shared/content.js"></script><script src="shared/art.js"></script><script src="shared/sound.js"></script><script src="shared/ui.js"></script>
+<script>
+  const { $, $$, open, calm, view, hooks } = UI;
+  $("#rows").innerHTML = SITE.projects.map((p) => `
+    <li><button type="button" class="row" data-id="${p.id}"><span class="icon">${ART[p.id]}</span><strong>${p.name}</strong><span class="line">${p.line}</span></button></li>`).join("");
+
+  // The slime hops along the ledges and takes the colour of the project it lands on
+  const slime = $(".slime"), rows = $$(".row");
+  const project = (row) => SITE.projects.find((p) => p.id === row.dataset.id);
+  const perch = (row) => row.parentElement.offsetTop - slime.offsetHeight + 4;
+  const rowFor = (id) => rows.find((r) => r.dataset.id === id);
+  let on = null;      // the row the slime is sitting on
+  let last = null;    // the project being viewed, so the slime returns to the right row
+  const settle = () => (slime.style.top = `${perch(on)}px`);
+  function hop(row, animate = true) {
+    if (row === on) return;
+    const from = on ? perch(on) : perch(row), start = from - perch(row);
+    on = row;
+    settle();
+    slime.style.setProperty("--gel", project(row).gel);
+    if (!animate || calm.matches) return;
+    slime.getAnimations().forEach((a) => a.id === "hop" && a.cancel());
+    slime.animate([
+      { transform: `translateY(${start}px) scale(1.18,.74)`, easing: "ease-out" },
+      { transform: `translateY(${Math.min(start, 0) - 50}px) scale(.86,1.16)`, offset: .42, easing: "ease-in" },
+      { transform: "scale(1.24,.68)", offset: .74, easing: "ease-out" },
+      { transform: "scale(.95,1.07)", offset: .88 },
+      { transform: "none" }], { duration: 480, id: "hop" });
+  }
+  hop(rows[0], false);
+  document.fonts.ready.then(settle);
+  addEventListener("resize", settle);
+  const aim = (e) => { const r = e.target.closest(".row"); if (r && !view.open && !last) hop(r); };
+  $("#rows").addEventListener("pointerover", aim);
+  $("#rows").addEventListener("focusin", aim);
+
+  // Colour spreads from a point as a growing circle, and shrinks back when closing
+  const far = () => Math.hypot(innerWidth, innerHeight);
+  const circle = (size, p) => ({ clipPath: `circle(${size}px at ${p.x}px ${p.y}px)` });
+  const middle = () => { const r = slime.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * .6 }; };
+  $("#rows").addEventListener("click", async (e) => {
+    const row = e.target.closest(".row");
+    if (!row) return;
+    hop(row, false);
+    last = row;
+    Sound.play("pour");
+    if (!calm.matches) await slime.animate([{ transform: "none" }, { transform: "scale(1.3,.62)", offset: .45 }, { transform: "scale(.9,1.2)" }], { duration: 170 }).finished;
+    open(row.dataset.id);
+    if (!calm.matches) view.animate([circle(slime.offsetWidth / 2.4, middle()), circle(far(), middle())], { duration: 620, easing: "cubic-bezier(.55,0,.2,1)" });
+  });
+  hooks.close = async () => {
+    last ??= rowFor(location.hash.slice(1));
+    hop(last, false);
+    last.scrollIntoView({ block: "nearest" });
+    await view.animate([circle(far(), middle()), circle(slime.offsetWidth / 2.4, middle())], { duration: 420, easing: "cubic-bezier(.5,0,.3,1)" }).finished;
+    UI.squash(slime);
+  };
+  view.addEventListener("close", () => {
+    const row = last;
+    last = null;
+    row?.focus({ preventScroll: true });
+  });
+  hooks.next = (p, point) => {
+    last = rowFor(p.id);
+    if (calm.matches) return;
+    const flood = document.createElement("div");
+    flood.className = "flood";
+    flood.style.background = getComputedStyle(view).getPropertyValue("--gel");
+    view.prepend(flood); // keeps the old colour on screen while the new one spreads over it
+    const next = document.createElement("div");
+    next.className = "flood";
+    next.style.background = p.gel;
+    flood.after(next);
+    next.animate([circle(0, point || { x: innerWidth, y: innerHeight / 2 }), circle(far(), point || { x: innerWidth, y: innerHeight / 2 })], { duration: 520, easing: "cubic-bezier(.4,0,.3,1)" })
+      .finished.then(() => { flood.remove(); next.remove(); });
+  };
+</script>
+</body>
+</html>
